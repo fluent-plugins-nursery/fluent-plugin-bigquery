@@ -21,11 +21,16 @@ module Fluent
 
         # @param e [Google::Apis::Error]
         def retryable_error?(e)
-          retryable_server_error?(e) || retryable_region_not_writable?(e) || retryable_ssl_unexpected_eof?(e)
+          retryable_server_error?(e) || retryable_request_timeout?(e) || retryable_region_not_writable?(e) || retryable_ssl_unexpected_eof?(e)
         end
 
         def retryable_server_error?(e)
           e.is_a?(Google::Apis::ServerError) && RETRYABLE_STATUS_CODE.include?(e.status_code)
+        end
+
+        # google-apis-core raises a ClientError (RequestTimeOutError) for 408 and retries it itself
+        def retryable_request_timeout?(e)
+          e.is_a?(Google::Apis::ClientError) && e.status_code == 408
         end
 
         def retryable_error_reason?(reason)

@@ -157,6 +157,7 @@ class BigQueryInsertOutputTest < Test::Unit::TestCase
       { "status_code" => 502  },
       { "status_code" => 503  },
       { "status_code" => 504  },
+      { "status_code" => 408, "error_class" => Google::Apis::ClientError },
     ]
 
     data_input.each do |d|
@@ -206,7 +207,7 @@ class BigQueryInsertOutputTest < Test::Unit::TestCase
           ignore_unknown_values: false
         }])
         mock(writer.client).insert_all_table_data(*args) do
-          ex = Google::Apis::ServerError.new("error", status_code: d["status_code"])
+          ex = d.fetch("error_class", Google::Apis::ServerError).new("error", status_code: d["status_code"])
           raise ex
         end
       end
