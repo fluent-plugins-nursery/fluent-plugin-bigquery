@@ -28,7 +28,7 @@ module Fluent
           e.is_a?(Google::Apis::ServerError) && RETRYABLE_STATUS_CODE.include?(e.status_code)
         end
 
-        # google-apis-core raises a ClientError (RequestTimeOutError) for 408 and retries it itself
+        # google-apis-core raises a ClientError (RequestTimeOutError) for 408 and treats it as retriable
         def retryable_request_timeout?(e)
           e.is_a?(Google::Apis::ClientError) && e.status_code == 408
         end
