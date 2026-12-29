@@ -98,6 +98,14 @@ module Fluent
             else
               raise Fluent::BigQuery::UnRetryableError.new("failed to insert into bigquery(insert errors), and cannot retry")
             end
+          elsif !@options[:skip_invalid_rows]
+            # With skip_invalid_rows false, BigQuery stores none of the rows
+            # in the request when any row is invalid. Raise so the chunk is
+            # given up as an error (e.g. to <secondary>) instead of being
+            # committed and silently lost. With skip_invalid_rows true, the
+            # valid rows are stored and the invalid ones are skipped as
+            # configured, so only the warning above is logged.
+            raise Fluent::BigQuery::UnRetryableError.new("failed to insert into bigquery(insert errors), and cannot retry")
           end
         end
       rescue Google::Apis::ServerError, Google::Apis::ClientError, Google::Apis::AuthorizationError => e
