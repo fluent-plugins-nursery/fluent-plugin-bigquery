@@ -151,6 +151,94 @@ class BigQueryInsertOutputTest < Test::Unit::TestCase
     end
   end
 
+  def test_write_with_insert_errors
+    # With the default skip_invalid_rows false, no row of the request is
+    # stored when insertErrors is returned, so the chunk must be given up
+    # as an error instead of being committed.
+    driver = create_driver(<<-CONFIG)
+      table foo
+      email foo@bar.example
+      private_key_path /path/to/key
+      project yourproject_id
+      dataset yourdataset_id
+
+      schema [
+        {"name": "a", "type": "STRING"}
+      ]
+      <secondary>
+        type file
+        path error
+        utc
+      </secondary>
+    CONFIG
+
+    stub_writer do |writer|
+      args = build_args(['yourproject_id', 'yourdataset_id', 'foo', {
+        rows: [{json: {a: "b"}}],
+        skip_invalid_rows: false,
+        ignore_unknown_values: false
+      }])
+      mock(writer.client).insert_all_table_data(*args) do
+        s = stub!
+        s.insert_errors { [{index: 0, errors: [{reason: "invalid", message: "invalid row"}]}] }
+        s
+      end
+    end
+
+    driver.instance_start
+    tag, time, record = "tag", Time.now.to_i, {"a" => "b"}
+    metadata = Fluent::Plugin::Buffer::Metadata.new(tag, time, record)
+    chunk = driver.instance.buffer.generate_chunk(metadata).tap do |c|
+      c.append([driver.instance.format(tag, time, record)])
+    end
+    assert_raise Fluent::UnrecoverableError do
+      driver.instance.write(chunk)
+    end
+    assert_nil driver.instance.retry
+    driver.instance_shutdown
+  end
+
+  def test_write_with_insert_errors_and_skip_invalid_rows
+    # With skip_invalid_rows true, valid rows are stored and invalid rows
+    # are skipped as configured, so insertErrors alone is not an error.
+    driver = create_driver(<<-CONFIG)
+      table foo
+      email foo@bar.example
+      private_key_path /path/to/key
+      project yourproject_id
+      dataset yourdataset_id
+      skip_invalid_rows true
+
+      schema [
+        {"name": "a", "type": "STRING"}
+      ]
+    CONFIG
+
+    stub_writer do |writer|
+      args = build_args(['yourproject_id', 'yourdataset_id', 'foo', {
+        rows: [{json: {a: "b"}}],
+        skip_invalid_rows: true,
+        ignore_unknown_values: false
+      }])
+      mock(writer.client).insert_all_table_data(*args) do
+        s = stub!
+        s.insert_errors { [{index: 0, errors: [{reason: "invalid", message: "invalid row"}]}] }
+        s
+      end
+    end
+
+    driver.run(flush: false) do
+      tag, time, record = "tag", Time.now.to_i, {"a" => "b"}
+      metadata = driver.instance.metadata(tag, time, record)
+      chunk = driver.instance.buffer.generate_chunk(metadata).tap do |c|
+        c.append([driver.instance.format(tag, time, record)])
+      end
+      assert_nothing_raised do
+        driver.instance.write(chunk)
+      end
+    end
+  end
+
   def test_write_with_retryable_error
     data_input = [
       { "status_code" => 500  },
