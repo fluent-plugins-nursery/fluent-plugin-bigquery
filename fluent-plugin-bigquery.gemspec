@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.email         = ["i.naoya@gmail.com", "kakyoin.hierophant@gmail.com"]
   spec.description   = %q{Fluentd plugin to store data on Google BigQuery, by load, or by stream inserts}
   spec.summary       = %q{Fluentd plugin to store data on Google BigQuery}
-  spec.homepage      = "https://github.com/kaizenplatform/fluent-plugin-bigquery"
+  spec.homepage      = "https://github.com/fluent-plugins-nursery/fluent-plugin-bigquery"
   spec.license       = "Apache-2.0"
 
   spec.files         = `git ls-files`.split($/)
