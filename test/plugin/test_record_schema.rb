@@ -198,4 +198,12 @@ class RecordSchemaTest < Test::Unit::TestCase
       }
     )
   end
+
+  def test_format_one_repeated_boolean
+    fields = Fluent::BigQuery::RecordSchema.new("record")
+    fields.load_schema([{ "name" => "flags", "type" => "BOOLEAN", "mode" => "REPEATED" }])
+
+    formatted = fields.format_one({ "flags" => [true, false, nil, true] })
+    assert_equal({ "flags" => [true, false, true] }, formatted)
+  end
 end
